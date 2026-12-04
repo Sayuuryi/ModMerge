@@ -1,0 +1,10 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>1.0.0.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ModMerge</AssemblyName>
+    <RootNamespace>ModMerge</RootNamespace>
+    <PackageProjectUrl>https://github.com/Sayuuryi/ModMerge</PackageProjectUrl>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,8 @@
+{
+  "Author": "Sayuuryi",
+  "Name": "Mod Merge",
+  "Punchline": "Merge an add-on mod with the original mod it needs, and swap the outfit to another item.",
+  "Description": "For mods that say \"needs the original mod for textures\": pick the add-on and the original, and get a single Penumbra mod. Optionally move the gear onto another item.\n\n/modmerge opens the window.",
+  "Tags": ["penumbra", "modding", "merge"],
+  "RepoUrl": "https://github.com/Sayuuryi/ModMerge"
+}
