@@ -16,6 +16,7 @@
     "Modding"
   ],
   "RepoUrl": "https://github.com/Sayuuryi/ModMerge",
+  "IconUrl": "https://raw.githubusercontent.com/Sayuuryi/ModMerge/main/images/icon.png",
   "DalamudApiLevel": 15,
   "LoadRequiredState": 0,
   "LoadSync": false,
