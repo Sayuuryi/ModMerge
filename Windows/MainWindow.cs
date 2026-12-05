@@ -115,12 +115,21 @@ public sealed class MainWindow : LinkUi.ToolWindow, IDisposable
             Widgets.Tooltip("Mods are opened by folder path, and new mods must be added to Penumbra manually.");
         }
 
+        const string bundle = "Bundle mods";
         const string merge = "Merge modpacks";
-        float iconWidth;
+        float bundleIcon, mergeIcon;
         using (ImRaii.PushFont(UiBuilder.IconFont))
-            iconWidth = ImGui.CalcTextSize(FontAwesomeIcon.ObjectGroup.ToIconString()).X;
+        {
+            bundleIcon = ImGui.CalcTextSize(FontAwesomeIcon.BoxOpen.ToIconString()).X;
+            mergeIcon = ImGui.CalcTextSize(FontAwesomeIcon.ObjectGroup.ToIconString()).X;
+        }
         var style = ImGui.GetStyle();
-        Lu.AlignRight(iconWidth + style.ItemInnerSpacing.X + ImGui.CalcTextSize(merge).X + style.FramePadding.X * 2);
+        float Width(float icon, string text) => icon + style.ItemInnerSpacing.X + ImGui.CalcTextSize(text).X + style.FramePadding.X * 2;
+        Lu.AlignRight(Width(bundleIcon, bundle) + style.ItemSpacing.X + Width(mergeIcon, merge));
+        if (Widgets.IconTextButton(FontAwesomeIcon.BoxOpen, bundle, null,
+                "Put many mods into one mod, each as an option in categories you arrange."))
+            _plugin.ToggleBundleUi();
+        ImGui.SameLine();
         if (Widgets.IconTextButton(FontAwesomeIcon.ObjectGroup, merge, null,
                 "Combine two modpacks into one new mod, e.g. a base mod and a separate pack of upscaled models."))
             _plugin.ToggleMergeUi();

@@ -14,6 +14,17 @@ Select the mod in the plugin and the **Needs another mod** line shows up under i
 
 The two old mods are not changed.
 
+## Bundle many mods into one
+
+The **Bundle mods** button opens a window to pack any number of mods into a single Penumbra mod, like the big community collections:
+
+- Make categories and choose for each one: **Pick any** (checkboxes) or **Pick one** (a list that starts with "Nothing").
+- Click mods on the left to add them, then reorder, rename or move them between categories.
+- Options are numbered 001, 002... if you want.
+- Each mod is packed with the options you have set for it in Penumbra right now, or with its defaults.
+- With **Switch in collection** on, the bundle is enabled with the mods that were on, and those mods are turned off.
+- The layout is saved, so you can add more mods later and click **Update bundle**.
+
 ## Other features
 
 - Convert gear, facewear, hair, face, tail, Viera ears and skin to other items, slots and races.

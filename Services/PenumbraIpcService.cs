@@ -322,6 +322,18 @@ public sealed class PenumbraIpcService : IDisposable
         catch (Exception ex) { _log.Warning(ex, "[ModMerge] GetCurrentModSettings failed"); return null; }
     }
 
+    /// <summary>A mod's settings as a collection uses them, inherited or its own; null on failure or when it has none.</summary>
+    public (bool Enabled, Dictionary<string, List<string>> Groups)? GetModSettings(Guid collection, string modDirectory)
+    {
+        try
+        {
+            var (rc, settings) = _getCurrentModSettings.InvokeFunc(collection, modDirectory, string.Empty, false);
+            if ((PenumbraApiEc)rc != PenumbraApiEc.Success || settings is not { } s) return null;
+            return (s.Item1, s.Item3);
+        }
+        catch (Exception ex) { _log.Warning(ex, "[ModMerge] GetCurrentModSettings failed"); return null; }
+    }
+
     /// <summary>Switches exactly <paramref name="options"/> on in a group of a collection's settings for a mod.</summary>
     public PenumbraApiEc TrySetModSettings(Guid collection, string modDirectory, string group, IReadOnlyList<string> options)
     {

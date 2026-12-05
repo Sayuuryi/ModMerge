@@ -35,6 +35,7 @@ public sealed class Plugin : IDalamudPlugin
     internal ConverterSession         Session        { get; }
     internal MergeSession             Merge          { get; }
     internal RequiredModSession       RequiredMod    { get; }
+    internal BundleSession            Bundle         { get; }
     internal PartPreviewService       PartPreview    { get; }
     internal GlamourerIpcService      Glamourer      { get; }
     internal WornGearService          WornGear       { get; }
@@ -46,6 +47,7 @@ public sealed class Plugin : IDalamudPlugin
     private  ConfigWindow          ConfigWindow  { get; }
     private  MainWindow            MainWindow    { get; }
     private  MergeWindow           MergeWindow   { get; }
+    private  BundleWindow          BundleWindow  { get; }
 
     private const string CommandName    = "/modmerge";
     private const string CommandConfig  = "/modmergeconfig";
@@ -69,6 +71,7 @@ public sealed class Plugin : IDalamudPlugin
         Session     = new ConverterSession(this);
         Merge       = new MergeSession(this);
         RequiredMod = new RequiredModSession(this);
+        Bundle      = new BundleSession(this);
         PartPreview = new PartPreviewService(PenumbraIpc, Log);
         Glamourer   = new GlamourerIpcService(PluginInterface, Log);
         WornGear    = new WornGearService(ObjectTable);
@@ -77,10 +80,12 @@ public sealed class Plugin : IDalamudPlugin
         ConfigWindow = new ConfigWindow(this);
         MainWindow   = new MainWindow(this);
         MergeWindow  = new MergeWindow(this);
+        BundleWindow = new BundleWindow(this);
 
         WindowSystem.AddWindow(ConfigWindow);
         WindowSystem.AddWindow(MainWindow);
         WindowSystem.AddWindow(MergeWindow);
+        WindowSystem.AddWindow(BundleWindow);
 
         // ── Commands ──────────────────────────────────────────────────────────
         CommandManager.AddHandler(CommandName, new CommandInfo(OnMainCommand)
@@ -178,6 +183,7 @@ public sealed class Plugin : IDalamudPlugin
         ConfigWindow.Dispose();
         MainWindow.Dispose();
         MergeWindow.Dispose();
+        BundleWindow.Dispose();
 
         CommandManager.RemoveHandler(CommandName);
         CommandManager.RemoveHandler(CommandConfig);
@@ -194,6 +200,7 @@ public sealed class Plugin : IDalamudPlugin
     public void ToggleMainUi()   => MainWindow.Toggle();
     public void ToggleConfigUi() => ConfigWindow.Toggle();
     public void ToggleMergeUi()  => MergeWindow.Toggle();
+    public void ToggleBundleUi() => BundleWindow.Toggle();
 
     private void OnFrameworkUpdate(IFramework framework)
     {

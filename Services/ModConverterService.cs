@@ -922,6 +922,58 @@ public sealed class ModConverterService
     }
 
     /// <summary>
+    /// Writes a bundle to <paramref name="modDir"/>, staged beside it first. With
+    /// <paramref name="replace"/> an existing bundle there is replaced; anything else is refused.
+    /// </summary>
+    public string PublishBundle(ModBundlePlan plan, string modDir, bool replace, Action<string>? onLog = null)
+    {
+        void Log(string msg) { onLog?.Invoke(msg); _log.Information("[ModMerge] {0}", msg); }
+
+        var finalDir = Path.GetFullPath(modDir).TrimEnd('\\', '/');
+        var exists = Directory.Exists(finalDir) || File.Exists(finalDir);
+        if (exists && !(replace && IsBundle(finalDir)))
+            throw new IOException($"The output path already exists: {finalDir}");
+        var parent = Path.GetDirectoryName(finalDir) ?? throw new InvalidOperationException("The output path has no parent.");
+        var stageDir = Path.Combine(parent, $".{Path.GetFileName(finalDir)}.modmerge-stage-{Guid.NewGuid():N}");
+        try
+        {
+            ModBundler.Write(plan, stageDir, Log);
+            ValidateModDefinition(stageDir);
+            if (exists)
+            {
+                // Keep the bundle's identifier so Penumbra treats it as the same mod.
+                if (Json.GetString(PenumbraMod.Load(finalDir).Meta["Identifier"]) is { Length: > 0 } id)
+                {
+                    var staged = PenumbraMod.Load(stageDir);
+                    staged.Meta["Identifier"] = id;
+                    staged.Save(stageDir);
+                }
+                Directory.Delete(finalDir, true);
+            }
+            Directory.Move(stageDir, finalDir);
+            Log($"Bundle published: {finalDir}");
+            return finalDir;
+        }
+        catch
+        {
+            if (Directory.Exists(stageDir))
+                try { Directory.Delete(stageDir, true); } catch { }
+            throw;
+        }
+    }
+
+    /// <summary>Whether the mod in <paramref name="modDir"/> is a bundle made by this plugin.</summary>
+    public static bool IsBundle(string modDir)
+    {
+        try
+        {
+            return PenumbraMod.Load(modDir).Meta["ModTags"] is JsonArray tags &&
+                   tags.Any(t => Json.GetString(t) == ModBundler.Tag);
+        }
+        catch { return false; }
+    }
+
+    /// <summary>
     /// Sets the display name of a copied mod. A copy also needs its own stable identifier;
     /// two mods must not claim the same one.
     /// </summary>

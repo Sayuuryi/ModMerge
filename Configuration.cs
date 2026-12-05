@@ -21,6 +21,9 @@ public class Configuration : IPluginConfiguration
     /// <summary>Where Apply writes: a new mod, this mod in place, or added to this mod.</summary>
     public ConversionOutputMode OutputMode { get; set; } = ConversionOutputMode.NewMod;
 
+    /// <summary>The bundle being put together in the Bundle mods window, kept between sessions.</summary>
+    public BundleDraft Bundle { get; set; } = new();
+
     /// <summary>
     /// How a texture fan-out (skins, face textures) adds its paths: beside the source's in the
     /// options that hold them, or in new groups. Kept apart from <see cref="OutputMode"/>, whose
@@ -164,4 +167,29 @@ public class ConversionRecord
     public List<ConvertedOptionPlacement> ConvertedOptions { get; set; } = new();
 
     public bool IsReverted => RevertedUtc.HasValue;
+}
+
+[Serializable]
+public sealed class BundleDraft
+{
+    public string Name { get; set; } = "My Bundle";
+    public bool Numbered { get; set; } = true;
+    public bool UseCurrentSettings { get; set; } = true;
+    public bool SwitchInCollection { get; set; } = true;
+    public List<BundleDraftCategory> Categories { get; set; } = [];
+}
+
+[Serializable]
+public sealed class BundleDraftCategory
+{
+    public string Name { get; set; } = string.Empty;
+    public bool PickOne { get; set; }
+    public List<BundleDraftMod> Mods { get; set; } = [];
+}
+
+[Serializable]
+public sealed class BundleDraftMod
+{
+    public string Directory { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
 }
