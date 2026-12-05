@@ -142,13 +142,8 @@ public sealed class RequiredModSession(Plugin plugin)
             ? Main.PenumbraModDirectory!
             : Path.GetDirectoryName(top.TrimEnd('\\', '/'))!;
 
-        var name = $"{topName} (merged)";
-        var path = Path.Combine(root, ModConverterService.SanitizeFolderName(name));
-        for (var i = 2; Main.PathExists(path); i++)
-        {
-            name = $"{topName} (merged {i})";
-            path = Path.Combine(root, ModConverterService.SanitizeFolderName(name));
-        }
+        var name = topName;
+        var path = MergeSession.FreeFolder(root, name, p => Directory.Exists(p) || File.Exists(p));
 
         var description = $"Merged '{requiredName}' into '{topName}'";
         Main.Log.BeginOperation(isConversion: true);

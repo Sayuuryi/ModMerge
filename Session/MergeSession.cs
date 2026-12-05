@@ -119,7 +119,7 @@ public sealed class MergeSession(Plugin plugin)
     private void UpdateDefaultName()
     {
         if (!_nameIsDefault) return;
-        Name = FirstDirectory.Length > 0 && SecondDirectory.Length > 0 ? $"{FirstName} + {SecondName}" : string.Empty;
+        Name = FirstDirectory.Length > 0 ? FirstName : string.Empty;
     }
 
     private void Changed()
@@ -130,17 +130,31 @@ public sealed class MergeSession(Plugin plugin)
         PlanError = null;
     }
 
-    /// <summary>Where the merged mod is created: beside the other mods.</summary>
+    /// <summary>
+    /// Where the merged mod is created: beside the other mods. The name is usually the first
+    /// modpack's, whose folder already exists, so a free folder name like "Name (2)" is used.
+    /// </summary>
     public string? OutputPath
     {
         get
         {
             if (string.IsNullOrWhiteSpace(Name)) return null;
+            if (_createdPath != null) return _createdPath;
             var root = Main.PenumbraAvailable ? Main.PenumbraModDirectory : null;
             if (string.IsNullOrWhiteSpace(root) && FirstDirectory.Length > 0)
                 root = Path.GetDirectoryName(FirstDirectory.TrimEnd('\\', '/'));
-            return string.IsNullOrWhiteSpace(root) ? null : Path.Combine(root, ModConverterService.SanitizeFolderName(Name));
+            return string.IsNullOrWhiteSpace(root) ? null : FreeFolder(root, Name, PathExists);
         }
+    }
+
+    /// <summary>A folder for a mod called <paramref name="name"/> in <paramref name="root"/> that does not exist yet.</summary>
+    public static string FreeFolder(string root, string name, Func<string, bool> exists)
+    {
+        var folder = ModConverterService.SanitizeFolderName(name);
+        var path = Path.Combine(root, folder);
+        for (var i = 2; exists(path); i++)
+            path = Path.Combine(root, $"{folder} ({i})");
+        return path;
     }
 
     // ── Readiness ────────────────────────────────────────────────────────────
@@ -167,7 +181,7 @@ public sealed class MergeSession(Plugin plugin)
             if (PlanError != null) return PlanError;
             if (string.IsNullOrWhiteSpace(Name)) return "Enter a name for the merged mod.";
             if (OutputPath is not { } path) return "Cannot determine where to create the merged mod.";
-            if (PathExists(path) && !IsJustCreated(path)) return $"A folder named '{Path.GetFileName(path)}' already exists.";
+            if (IsJustCreated(path)) return "Merged. Change the name or the modpacks to merge again.";
             return null;
         }
     }
@@ -227,12 +241,6 @@ public sealed class MergeSession(Plugin plugin)
     public void Create()
     {
         if (CreateBlockReason != null || Plan is not { } plan || OutputPath is not { } path) return;
-        if (IsJustCreated(path) && PathExists(path))
-        {
-            _createdPath = null; // Pressed again unchanged: now show that the folder exists.
-            return;
-        }
-
         var name = Name.Trim();
         var description = $"Merged '{FirstName}' and '{SecondName}'";
         var baseDir = Winner == 0 ? SecondDirectory : FirstDirectory;
