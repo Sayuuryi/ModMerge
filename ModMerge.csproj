@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+
+  <PropertyGroup>
+    <Version>2.0.0.0</Version>
+    <PackageProjectUrl>https://github.com/Sayuuryi/ModMerge</PackageProjectUrl>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>ModMerge</AssemblyName>
+    <RootNamespace>ModMerge</RootNamespace>
+    <Configurations>Debug;Release</Configurations>
+    <Platforms>x64</Platforms>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <DefineConstants>DEBUG</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The Core sources compile into the plugin assembly; the standalone Core project
+         builds the same sources for offline tests. -->
+    <Compile Remove="ModMerge.Core\**\*.cs" />
+    <Compile Include="ModMerge.Core\*.cs" />
+    <Compile Remove="ModMerge.Tests\**\*.cs" />
+    <Compile Remove="TestData\**\*.cs" />
+    <!-- LinkUi builds as its own project; LinkUi.dll ships next to the plugin. -->
+    <Compile Remove="LinkUi\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="LinkUi\LinkUi\LinkUi.csproj" />
+  </ItemGroup>
+</Project>

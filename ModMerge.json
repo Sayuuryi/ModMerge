@@ -1,0 +1,24 @@
+{
+  "Author": "Sayuuryi",
+  "Name": "Mod Merge",
+  "Description": "Combine a mod that requires another mod (for example an upscale that needs the original for its textures) into a single Penumbra mod. Convert gear, facewear, hair, face, tail, Viera ear and skin assets to other items, slots and races, swap and retarget animations, and merge any two modpacks into one. Previews every change and can revert conversions.\n\n/modmerge opens the window, /modmergeconfig the settings.",
+  "Punchline": "Merge mods that need another mod into one, and move them to other items, slots and races.",
+  "Tags": [
+    "penumbra",
+    "modding",
+    "ffxiv",
+    "gear",
+    "hair",
+    "animation",
+    "merge"
+  ],
+  "CategoryTags": [
+    "Modding"
+  ],
+  "RepoUrl": "https://github.com/Sayuuryi/ModMerge",
+  "DalamudApiLevel": 15,
+  "LoadRequiredState": 0,
+  "LoadSync": false,
+  "CanUnloadAsync": true,
+  "LoadPriority": 0
+}

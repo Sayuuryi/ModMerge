@@ -1,12 +1,25 @@
 # Mod Merge
 
-Dalamud plugin for Penumbra mods that say "requires the original mod for textures".
+Dalamud plugin for Penumbra mods.
 
-- Pick the mod you want (for example an EXQB or body conversion) and the original mod it depends on.
-- The plugin creates one new Penumbra mod with both. Anything the add-on changes wins; the original only fills in the rest (textures, materials, other pieces, its color options).
-- Optionally move a piece of gear onto another item of the same slot. The model and one material set are moved, and IMC/EQDP entries are added so the new item shows every part and uses the right race model.
+## Mods that need another mod
 
-The two source mods are not changed.
+Many mods (EXQB, Rue, upscales) say "requires the original mod for textures", so you end up with two mods for one outfit.
+Select the mod in the plugin and the **Needs another mod** line shows up under its name:
+
+1. The plugin looks through your installed mods and lists the ones that change the same items first. If the mod's description says it needs another mod, the best match is picked for you.
+2. Click **Merge into one mod**. A new mod is created with both: this mod wins where both change the same file, the original fills in the rest (textures, materials, its options).
+3. With **Switch in collection** on, the merged mod is enabled and the two old ones are disabled in your current Penumbra collection.
+4. The merged mod opens right away, so you can move the outfit to another item.
+
+The two old mods are not changed.
+
+## Other features
+
+- Convert gear, facewear, hair, face, tail, Viera ears and skin to other items, slots and races.
+- Swap and retarget idle and emote animations.
+- Merge any two modpacks into one (Merge modpacks button).
+- Preview every change and revert conversions from the History tab.
 
 ## Install
 
@@ -16,9 +29,8 @@ Add this custom repository in Dalamud settings (Experimental tab):
 https://raw.githubusercontent.com/Sayuuryi/ModMerge/main/repo.json
 ```
 
-Then install "Mod Merge" and open it with `/modmerge`.
+Then install **Mod Merge** and open it with `/modmerge` (settings: `/modmergeconfig`).
 
-## Limits
+## License
 
-- Gear only (head, body, hands, legs, feet). No accessories, hair or animations.
-- A swap stays in the same slot.
+AGPL-3.0, see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

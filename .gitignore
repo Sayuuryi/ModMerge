@@ -1,4 +1,9 @@
 bin/
 obj/
-.vs/
+**/bin/
+**/obj/
+TestData/Local/
 *.user
+*.suo
+docs/superpowers/
+.superpowers/

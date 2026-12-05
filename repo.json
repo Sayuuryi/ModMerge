@@ -2,14 +2,25 @@
   {
     "Author": "Sayuuryi",
     "Name": "Mod Merge",
-    "InternalName": "ModMerge",
-    "AssemblyVersion": "1.0.0.0",
-    "Punchline": "Merge an add-on mod with the original mod it needs, and swap the outfit to another item.",
-    "Description": "For mods that say \"needs the original mod for textures\": pick the add-on and the original, and get a single Penumbra mod. Optionally move the gear onto another item.\n\n/modmerge opens the window.",
-    "ApplicableVersion": "any",
+    "Punchline": "Merge mods that need another mod into one, and move them to other items, slots and races.",
+    "Description": "Combine a mod that requires another mod (for example an upscale that needs the original for its textures) into a single Penumbra mod. Convert gear, facewear, hair, face, tail, Viera ear and skin assets to other items, slots and races, swap and retarget animations, and merge any two modpacks into one. Previews every change and can revert conversions.\n\n/modmerge opens the window, /modmergeconfig the settings.",
+    "Tags": [
+      "penumbra",
+      "modding",
+      "ffxiv",
+      "gear",
+      "hair",
+      "animation",
+      "merge"
+    ],
+    "CategoryTags": [
+      "Modding"
+    ],
     "RepoUrl": "https://github.com/Sayuuryi/ModMerge",
-    "Tags": ["penumbra", "modding", "merge"],
     "DalamudApiLevel": 15,
+    "InternalName": "ModMerge",
+    "AssemblyVersion": "2.0.0.0",
+    "ApplicableVersion": "any",
     "DownloadLinkInstall": "https://github.com/Sayuuryi/ModMerge/releases/latest/download/latest.zip",
     "DownloadLinkUpdate": "https://github.com/Sayuuryi/ModMerge/releases/latest/download/latest.zip",
     "DownloadLinkTesting": "https://github.com/Sayuuryi/ModMerge/releases/latest/download/latest.zip"
