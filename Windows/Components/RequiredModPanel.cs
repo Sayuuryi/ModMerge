@@ -74,7 +74,7 @@ public sealed class RequiredModPanel(RequiredModSession required, ConverterSessi
         var suggested = required.Suggested.Where(Matches).ToList();
         if (suggested.Count > 0)
         {
-            Widgets.Muted("Changes the same items:");
+            Widgets.Muted("Suggested (same name or same items):");
             foreach (var mod in suggested)
                 Selectable(mod, current);
             ImGui.Separator();

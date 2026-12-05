@@ -22,12 +22,6 @@ public sealed class RequiredModSession(Plugin plugin)
     private static readonly string[] NeedsWords =
         ["require", "needs ", "need the", "original mod", "base mod", "for textures", "for the textures"];
 
-    private static readonly HashSet<string> CommonWords = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "the", "and", "for", "mod", "mods", "exqb", "upscale", "upscaled", "gen", "rd", "rt", "tl", "mega", "dayum",
-        "ultra", "bibo", "gen2", "gen3", "tbse", "yab", "rue", "eve", "body", "female", "male", "conversion", "version",
-    };
-
     private ConverterSession Main => plugin.Session;
 
     /// <summary>The mod the selected one needs, chosen by the user.</summary>
@@ -70,35 +64,42 @@ public sealed class RequiredModSession(Plugin plugin)
         {
             IsSearching = false;
             if (!ConverterSession.SamePath(dir, Main.ModDirectory) || t.IsFaulted) return;
-            (SaysItNeedsAnother, Suggested) = t.Result;
-            if (Suggested.Count > 0 && SaysItNeedsAnother) Required ??= Suggested[0].Directory;
+            bool namesMatch;
+            (SaysItNeedsAnother, Suggested, namesMatch) = t.Result;
+            if (Suggested.Count > 0 && (SaysItNeedsAnother || namesMatch)) Required ??= Suggested[0].Directory;
         });
     }
 
-    private static (bool Says, IReadOnlyList<ModEntry> Suggested) Search(string dir, IReadOnlyList<ModEntry> mods)
+    /// <summary>
+    /// Mods with a matching name ("Aqua Bandeau" for "Aqua Bandeau RueXB") come first, then mods
+    /// that change the same items. The last value says whether the best one matched by name.
+    /// </summary>
+    private static (bool Says, IReadOnlyList<ModEntry> Suggested, bool NameMatch) Search(string dir, IReadOnlyList<ModEntry> mods)
     {
         var mod = PenumbraMod.Load(dir);
         var description = mod.Meta["Description"]?.ToString() ?? string.Empty;
         var says = NeedsWords.Any(w => description.Contains(w, StringComparison.OrdinalIgnoreCase));
         var sets = Sets(mod);
-        var words = Words(mod.Name);
-        if (sets.Count == 0) return (says, []);
+        var name = mods.FirstOrDefault(m => ConverterSession.SamePath(m.Directory, dir))?.Name ?? mod.Name;
 
-        var scored = new List<(ModEntry Mod, int Score)>();
+        var scored = new List<(ModEntry Mod, double Score, bool ByName)>();
         foreach (var entry in mods)
         {
             if (ConverterSession.SamePath(entry.Directory, dir)) continue;
-            try
+            var similarity = ModNameMatch.Similarity(name, entry.Name);
+            var byName = similarity >= ModNameMatch.AutoPick;
+            var shared = 0;
+            if (sets.Count > 0)
             {
-                var shared = Sets(PenumbraMod.Load(entry.Directory)).Intersect(sets).Count();
-                if (shared > 0) scored.Add((entry, shared * 10 + Words(entry.Name).Intersect(words).Count() * 3));
+                try { shared = Sets(PenumbraMod.Load(entry.Directory)).Intersect(sets).Count(); }
+                catch { /* A broken or outdated mod is only suggested by name. */ }
             }
-            catch
-            {
-                // A broken or outdated mod is simply not suggested.
-            }
+            if (byName || shared > 0)
+                scored.Add((entry, (byName ? 100 : 0) + similarity * 10 + Math.Min(shared, 10), byName));
         }
-        return (says, scored.OrderByDescending(s => s.Score).ThenBy(s => s.Mod.Name).Take(8).Select(s => s.Mod).ToList());
+
+        var best = scored.OrderByDescending(s => s.Score).ThenBy(s => s.Mod.Name.Length).Take(8).ToList();
+        return (says, best.Select(s => s.Mod).ToList(), best.Count > 0 && best[0].ByName);
     }
 
     /// <summary>The equipment and accessory sets a mod changes, like e6038.</summary>
@@ -108,11 +109,6 @@ public sealed class RequiredModSession(Plugin plugin)
             .Select(k => SetRx.Match(k))
             .Where(m => m.Success)
             .Select(m => m.Groups[1].Value.ToLowerInvariant())
-            .ToHashSet();
-
-    private static HashSet<string> Words(string name)
-        => Regex.Split(name.ToLowerInvariant(), "[^a-z0-9]+")
-            .Where(w => w.Length >= 3 && !CommonWords.Contains(w))
             .ToHashSet();
 
     public string? MergeBlockReason

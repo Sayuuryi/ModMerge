@@ -83,6 +83,8 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
             _merge.Swap();
         DrawPicker("Second modpack", "##Second", _merge.SecondDirectory, _merge.FirstDirectory,
             ref _secondFilter, ref _secondPath, _merge.SetSecond);
+        if (_merge.SecondIsAuto)
+            Widgets.Muted("Picked from the first modpack's name; choose another one if it is wrong.");
 
         ImGui.Spacing();
         ImGui.TextUnformatted("When both change the same file, keep the version from:");

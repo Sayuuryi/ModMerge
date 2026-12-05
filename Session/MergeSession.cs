@@ -73,8 +73,25 @@ public sealed class MergeSession(Plugin plugin)
         directory = directory.Trim().Trim('"');
         if (ConverterSession.SamePath(FirstDirectory, directory)) return;
         FirstDirectory = directory;
+        PickSecondByName();
         Changed();
         UpdateDefaultName();
+    }
+
+    /// <summary>Whether the second modpack was picked from the first one's name rather than by the user.</summary>
+    public bool SecondIsAuto { get; private set; }
+
+    /// <summary>
+    /// "Aqua Bandeau RueXB" picks "Aqua Bandeau" as the second modpack, unless the user chose one.
+    /// The first modpack, usually the conversion, then wins conflicts unless a winner was chosen.
+    /// </summary>
+    private void PickSecondByName()
+    {
+        if (SecondDirectory.Length > 0 && !SecondIsAuto) return;
+        var match = FirstDirectory.Length > 0 ? ModNameMatch.Best(ModName(FirstDirectory), FirstDirectory, Main.Mods) : null;
+        SecondDirectory = match?.Directory ?? string.Empty;
+        SecondIsAuto = match != null;
+        if (match != null) Winner ??= 0;
     }
 
     public void SetSecond(string directory)
@@ -82,12 +99,14 @@ public sealed class MergeSession(Plugin plugin)
         directory = directory.Trim().Trim('"');
         if (ConverterSession.SamePath(SecondDirectory, directory)) return;
         SecondDirectory = directory;
+        SecondIsAuto = false;
         Changed();
         UpdateDefaultName();
     }
 
     public void Swap()
     {
+        SecondIsAuto = false;
         (FirstDirectory, SecondDirectory) = (SecondDirectory, FirstDirectory);
         if (Winner is { } winner) Winner = 1 - winner;
         Changed();
