@@ -6,10 +6,13 @@ namespace ModMerge.Core;
 /// <param name="Directory">The mod's folder.</param>
 /// <param name="OptionName">The option's name in the bundle.</param>
 /// <param name="Settings">The options switched on in the mod, per group name; null for the mod's own defaults.</param>
-public sealed record BundleItem(string Directory, string OptionName, IReadOnlyDictionary<string, IReadOnlyList<string>>? Settings);
+/// <param name="Description">The option's description; empty for the mod's name and author.</param>
+/// <param name="DefaultOn">Whether the option is on when the bundle is first enabled.</param>
+public sealed record BundleItem(string Directory, string OptionName, IReadOnlyDictionary<string, IReadOnlyList<string>>? Settings,
+    string Description = "", bool DefaultOn = false);
 
 /// <summary>A group of the bundle: either any of its mods can be on, or exactly one (or none).</summary>
-public sealed record BundleCategory(string Name, bool PickOne, IReadOnlyList<BundleItem> Items);
+public sealed record BundleCategory(string Name, bool PickOne, IReadOnlyList<BundleItem> Items, string Description = "");
 
 public sealed class ModBundlePlan
 {
@@ -65,8 +68,13 @@ public static class ModBundler
                     options.Add(ModGroupBuilder.Option(NothingOption, "None of these.", new JsonObject()));
 
                 var usedOptionNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { NothingOption };
+                var defaults = 0;
                 foreach (var item in chunks[chunk])
                 {
+                    if (item.DefaultOn)
+                        defaults = category.PickOne
+                            ? (defaults == 0 ? options.Count : defaults) // the first one marked, after Nothing
+                            : defaults | (1 << options.Count);
                     number++;
                     var option = BakeOption(item, $"mods\\{number:D3}", copies, notes);
                     var optionName = Unique(usedOptionNames, item.OptionName);
@@ -80,10 +88,10 @@ public static class ModBundler
                 {
                     ["Id"] = Guid.NewGuid().ToString(),
                     ["Name"] = groupName,
-                    ["Description"] = string.Empty,
+                    ["Description"] = category.Description,
                     ["Priority"] = groups.Count, // a later group wins an overlap
                     ["Type"] = category.PickOne ? "Single" : "Multi",
-                    ["DefaultSettings"] = 0,
+                    ["DefaultSettings"] = defaults,
                     ["Options"] = options,
                 });
             }
@@ -196,8 +204,9 @@ public static class ModBundler
         foreach (var (key, target) in swaps) outSwaps[key] = target;
 
         var author = Json.GetString(mod.Meta["Author"]);
-        var option = ModGroupBuilder.Option(item.OptionName,
-            string.IsNullOrWhiteSpace(author) ? modName : $"{modName} by {author}", outFiles, outSwaps);
+        var description = item.Description.Trim().Length > 0 ? item.Description
+            : string.IsNullOrWhiteSpace(author) ? modName : $"{modName} by {author}";
+        var option = ModGroupBuilder.Option(item.OptionName, description, outFiles, outSwaps);
         option["Manipulations"] = new JsonArray([.. manips.Values]);
         return option;
     }

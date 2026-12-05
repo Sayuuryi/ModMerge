@@ -57,25 +57,57 @@ public sealed class BundleSession(Plugin plugin)
         Save();
     }
 
-    public void Move<T>(List<T> list, int index, int by)
+    public BundleDraftCategory AddCategory()
     {
-        var to = index + by;
-        if (to < 0 || to >= list.Count) return;
-        (list[index], list[to]) = (list[to], list[index]);
+        var category = new BundleDraftCategory { Name = $"Category {Draft.Categories.Count + 1}" };
+        Draft.Categories.Add(category);
+        Save();
+        return category;
+    }
+
+    /// <summary>An installed mod dropped at <paramref name="index"/> of a category (its end when past it).</summary>
+    public void AddAt(ModEntry mod, BundleDraftCategory category, int index)
+    {
+        if (Contains(mod.Directory) || IsOutput(mod.Directory)) return;
+        category.Mods.Insert(Math.Clamp(index, 0, category.Mods.Count), new BundleDraftMod { Directory = mod.Directory, Name = mod.Name });
         Save();
     }
 
-    public void MoveTo(BundleDraftCategory from, int index, BundleDraftCategory to)
+    /// <summary>A bundled mod dragged to <paramref name="index"/> of a category, from wherever it was.</summary>
+    public void MoveMod(BundleDraftMod mod, BundleDraftCategory to, int index)
     {
-        var mod = from.Mods[index];
-        from.Mods.RemoveAt(index);
-        to.Mods.Add(mod);
+        var from = Draft.Categories.First(c => c.Mods.Contains(mod));
+        var old = from.Mods.IndexOf(mod);
+        from.Mods.RemoveAt(old);
+        if (from == to && old < index) index--;
+        to.Mods.Insert(Math.Clamp(index, 0, to.Mods.Count), mod);
+        if (to.PickOne && mod.DefaultOn) SetDefault(to, mod, true);
         Save();
     }
 
-    public void AddCategory()
+    /// <summary>A category dragged to <paramref name="index"/> in the list of categories.</summary>
+    public void MoveCategory(BundleDraftCategory category, int index)
     {
-        Draft.Categories.Add(new BundleDraftCategory { Name = $"Category {Draft.Categories.Count + 1}" });
+        var old = Draft.Categories.IndexOf(category);
+        Draft.Categories.RemoveAt(old);
+        if (old < index) index--;
+        Draft.Categories.Insert(Math.Clamp(index, 0, Draft.Categories.Count), category);
+        Save();
+    }
+
+    /// <summary>Marks a mod on by default; in a pick-one category that unmarks the others.</summary>
+    public void SetDefault(BundleDraftCategory category, BundleDraftMod? mod, bool on)
+    {
+        if (category.PickOne)
+            foreach (var other in category.Mods) other.DefaultOn = false;
+        if (mod != null) mod.DefaultOn = on;
+        Save();
+    }
+
+    public void SetPickOne(BundleDraftCategory category, bool pickOne)
+    {
+        category.PickOne = pickOne;
+        if (pickOne && category.Mods.FirstOrDefault(m => m.DefaultOn) is { } first) SetDefault(category, first, true);
         Save();
     }
 
@@ -153,8 +185,8 @@ public sealed class BundleSession(Plugin plugin)
                     if (Draft.UseCurrentSettings)
                         settings = s.Groups.ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Value);
                 }
-                return new BundleItem(m.Directory, OptionName(c, m), settings);
-            }).ToList())).ToList();
+                return new BundleItem(m.Directory, OptionName(c, m), settings, m.Description, m.DefaultOn);
+            }).ToList(), c.Description)).ToList();
 
         Status = update ? "Updating the bundle..." : "Creating the bundle...";
         StatusIsError = false;

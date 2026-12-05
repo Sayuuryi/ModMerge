@@ -10,7 +10,28 @@ internal static class ModBundlerTests
         ("Bundling mods: each mod becomes one option with its chosen settings baked in", SettingsAreBaked),
         ("Bundling mods: pick-one categories start with Nothing, large pick-any ones are split", GroupShapes),
         ("Bundling mods: the written bundle loads and holds every file", WrittenBundleLoads),
+        ("Bundling mods: options marked on by default and descriptions carry over", DefaultsAndDescriptions),
     ];
+
+    private static void DefaultsAndDescriptions()
+    {
+        using var a = Outfit("A");
+        using var b = Outfit("B");
+        using var c = Outfit("C");
+        var plan = ModBundler.Plan("Bundle", "me",
+        [
+            new BundleCategory("Any", false,
+                [new BundleItem(a.Path, "A", null, DefaultOn: true), new BundleItem(b.Path, "B", null, "My note", DefaultOn: true)],
+                "Group note"),
+            new BundleCategory("One", true, [new BundleItem(c.Path, "C", null, DefaultOn: true)]),
+        ]);
+
+        var any = plan.Result.Groups[0];
+        Assert.Equal(0b11, Json.GetInt(any.Node["DefaultSettings"], -1));
+        Assert.Equal("Group note", Json.GetString(any.Node["Description"]));
+        Assert.Equal("My note", Json.GetString(any.Options.ElementAt(1)["Description"]));
+        Assert.Equal(1, Json.GetInt(plan.Result.Groups[1].Node["DefaultSettings"], -1)); // C, after Nothing
+    }
 
     private const string Top = "chara/equipment/e0100/model/c0201e0100_top.mdl";
     private const string Tex = "chara/equipment/e0100/texture/v01_c0201e0100_top_d.tex";

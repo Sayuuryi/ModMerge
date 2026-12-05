@@ -184,6 +184,8 @@ public sealed class BundleDraftCategory
 {
     public string Name { get; set; } = string.Empty;
     public bool PickOne { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public bool Collapsed { get; set; }
     public List<BundleDraftMod> Mods { get; set; } = [];
 }
 
@@ -192,4 +194,8 @@ public sealed class BundleDraftMod
 {
     public string Directory { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+
+    /// <summary>Switched on when the bundle is first enabled.</summary>
+    public bool DefaultOn { get; set; }
 }

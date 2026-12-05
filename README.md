@@ -18,8 +18,9 @@ The two old mods are not changed.
 
 The **Bundle mods** button opens a window to pack any number of mods into a single Penumbra mod, like the big community collections:
 
-- Make categories and choose for each one: **Pick any** (checkboxes) or **Pick one** (a list that starts with "Nothing").
-- Click mods on the left to add them, then reorder, rename or move them between categories.
+- The bundle is drawn like Penumbra's option list: categories with tree lines, **Pick any** (checkboxes) or **Pick one** (a "Nothing" list).
+- Drag mods from the left into place, drag mods and categories to reorder, double-click to rename, right-click for descriptions and more.
+- Click the circle in front of a mod to have it on by default.
 - Options are numbered 001, 002... if you want.
 - Each mod is packed with the options you have set for it in Penumbra right now, or with its defaults.
 - With **Switch in collection** on, the bundle is enabled with the mods that were on, and those mods are turned off.
