@@ -24,7 +24,7 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
     private readonly ConverterSession _session;
     private readonly Services.PenumbraIpcService _ipc;
 
-    /// <summary>Folders of the mods the character's collection has on, read each time a picker opens.</summary>
+    /// <summary>Folders of the mods whose files the character is wearing right now, read each time a picker opens.</summary>
     private HashSet<string> _equipped = new(StringComparer.OrdinalIgnoreCase);
 
     private string _firstFilter = string.Empty;
@@ -145,7 +145,7 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
         ImGui.SetNextItemWidth(-1);
         ImGui.InputTextWithHint($"{id}Filter", "Filter", ref filter, 128);
 
-        // Mods the character has on come first, in green, so the one being worn is found at once.
+        // Mods the character is wearing come first, in green, so the one being worn is found at once.
         var text = filter;
         var mods = _session.Mods
             .Where(m => text.Length == 0 || m.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
@@ -163,17 +163,24 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
         });
     }
 
-    /// <summary>The mods switched on in the collection the character uses (Penumbra's current one without a character).</summary>
+    /// <summary>
+    /// The mods the character is wearing: those a file it has loaded comes from. Where several
+    /// mods change the same file only the one Penumbra picked (the highest priority) supplies it,
+    /// so mods that are on but lose every file to another mod are left out.
+    /// </summary>
     private HashSet<string> ReadEquipped()
     {
         var equipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (!_ipc.IsAvailable) return equipped;
-        // Penumbra's empty collection ("None") has nothing on.
-        if ((_ipc.GetCollectionForObject(0) ?? _ipc.GetCurrentCollection()) is not { } collection || collection.Id == Guid.Empty)
-            return equipped;
-        foreach (var mod in _session.Mods)
-            if (_ipc.GetModSettings(collection.Id, mod.Folder) is { Enabled: true })
-                equipped.Add(mod.Folder);
+        if (!_ipc.IsAvailable || _session.PenumbraModDirectory is not { } root) return equipped;
+        if (_ipc.GetLoadedFiles(0) is not { } files) return equipped;
+        foreach (var file in files)
+        {
+            // A file swap redirects to another game file, which belongs to no mod.
+            if (!Path.IsPathRooted(file)) continue;
+            var relative = Path.GetRelativePath(root, file);
+            if (Path.IsPathRooted(relative) || relative.StartsWith("..", StringComparison.Ordinal)) continue;
+            equipped.Add(relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0]);
+        }
         return equipped;
     }
 

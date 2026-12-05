@@ -34,6 +34,7 @@ public sealed class PenumbraIpcService : IDisposable
     private readonly ICallGateSubscriber<Guid, Dictionary<string, object?>>                               _getChangedItemsForCollection;
     private readonly ICallGateSubscriber<Func<string, (string, string)[]>>                                _checkCurrentChangedItemFunc;
     private readonly ICallGateSubscriber<Guid, string[], string[], (int, string[], string[][])>           _resolvePaths;
+    private readonly ICallGateSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>                _getGameObjectResourcePaths;
     private readonly ICallGateSubscriber<Guid, string, string, bool, (int, (bool, int, Dictionary<string, List<string>>, bool)?)> _getCurrentModSettings;
     private readonly ICallGateSubscriber<Guid, string, string, string, IReadOnlyList<string>, int>        _trySetModSettings;
     private readonly ICallGateSubscriber<Guid, string, string, bool, int>                                 _tryInheritMod;
@@ -92,6 +93,8 @@ public sealed class PenumbraIpcService : IDisposable
         _getChangedItemsForCollection = pi.GetIpcSubscriber<Guid, Dictionary<string, object?>>("Penumbra.GetChangedItemsForCollection");
         _checkCurrentChangedItemFunc  = pi.GetIpcSubscriber<Func<string, (string, string)[]>>("Penumbra.CheckCurrentChangedItemFunc");
         _resolvePaths           = pi.GetIpcSubscriber<Guid, string[], string[], (int, string[], string[][])>("Penumbra.ResolvePaths");
+        _getGameObjectResourcePaths = pi.GetIpcSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>(
+            "Penumbra.GetGameObjectResourcePaths.V5");
         _getCurrentModSettings  = pi.GetIpcSubscriber<Guid, string, string, bool, (int, (bool, int, Dictionary<string, List<string>>, bool)?)>(
             "Penumbra.GetCurrentModSettings.V5");
         _trySetModSettings      = pi.GetIpcSubscriber<Guid, string, string, string, IReadOnlyList<string>, int>("Penumbra.TrySetModSettings.V5");
@@ -289,6 +292,25 @@ public sealed class PenumbraIpcService : IDisposable
     {
         try   { return _getCollections.InvokeFunc(); }
         catch (Exception ex) { _log.Debug(ex, "[ModMerge] GetCollections failed"); return null; }
+    }
+
+    /// <summary>
+    /// The files a game object has loaded right now, as the paths Penumbra resolved them to (a
+    /// file in a mod's folder when a mod replaces it); null when there is no such object or on
+    /// failure. Index 0 is the player character. Call on the framework thread.
+    /// </summary>
+    public IReadOnlyCollection<string>? GetLoadedFiles(ushort gameObjectIndex)
+    {
+        try
+        {
+            var trees = _getGameObjectResourcePaths.InvokeFunc([gameObjectIndex]);
+            return trees.Length > 0 && trees[0] is { } paths ? paths.Keys : null;
+        }
+        catch (Exception ex)
+        {
+            _log.Debug(ex, "[ModMerge] GetGameObjectResourcePaths failed for index {0}", gameObjectIndex);
+            return null;
+        }
     }
 
     /// <summary>

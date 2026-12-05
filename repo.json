@@ -20,7 +20,7 @@
     "IconUrl": "https://raw.githubusercontent.com/Sayuuryi/ModMerge/main/images/icon.png",
     "DalamudApiLevel": 15,
     "InternalName": "ModMerge",
-    "AssemblyVersion": "2.2.1.0",
+    "AssemblyVersion": "2.2.2.0",
     "ApplicableVersion": "any",
     "DownloadLinkInstall": "https://github.com/Sayuuryi/ModMerge/releases/latest/download/latest.zip",
     "DownloadLinkUpdate": "https://github.com/Sayuuryi/ModMerge/releases/latest/download/latest.zip",
