@@ -50,11 +50,36 @@ public sealed class RequiredModPanel(RequiredModSession required, ConverterSessi
             required.SwitchInCollection = switchIt;
         Widgets.Tooltip("After merging, enable the merged mod and disable the two old ones in Penumbra's current collection.");
 
+        DrawSwapToo();
+
         if (required.IsSearching)
             Widgets.Muted("Looking for the mod it needs...");
         else if (highlight && required.Suggested.Count == 0)
             Widgets.MutedWrapped("Its description says it needs another mod, but no installed mod changes the same items. " +
                                  "Install the original mod first.");
+    }
+
+    /// <summary>"Also swap": the item swap chosen in the converter, done in the merged mod right after merging.</summary>
+    private void DrawSwapToo()
+    {
+        var swaps = session.CarriableSwaps();
+        using (ImRaii.Disabled(swaps.Count == 0))
+        {
+            var swapToo = required.SwapToo;
+            var label = swaps.Count switch
+            {
+                0 => "Also swap the outfit",
+                1 => $"Also swap: {swaps[0].Description}",
+                _ => $"Also swap {swaps.Count} items from the plan",
+            };
+            if (ImGui.Checkbox($"{label}##SwapToo", ref swapToo))
+                required.SwapToo = swapToo;
+        }
+        Widgets.Tooltip(swaps.Count == 0
+            ? "Choose the item to swap to below (From and To), or add swaps to the plan, and the merge will do them too."
+            : "Right after merging, the merged mod is converted in place with this swap, so the outfit moves in the same step. " +
+              "The two original mods are not changed. If the preview finds a problem, the swap waits in the plan instead.\n\n" +
+              string.Join("\n", swaps.Select(s => s.Description)));
     }
 
     private void DrawPicker()

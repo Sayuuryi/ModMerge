@@ -52,6 +52,9 @@ public class Configuration : IPluginConfiguration
     /// <summary>Gear targets: list only items of sets whose free slots are exactly the ones the mod fills.</summary>
     public bool OnlyFreeSetTargets { get; set; }
 
+    /// <summary>Gear target lists show only items whose model no other item wears.</summary>
+    public bool OnlySingleItemTargets { get; set; }
+
     /// <summary>
     /// Replaced by <see cref="OutputMode"/> in version 3. Kept so an older configuration file
     /// still deserializes, and migrated once.

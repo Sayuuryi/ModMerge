@@ -500,6 +500,27 @@ public sealed class GameDataService : IGameFileProvider
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<GearItem, GameItem?> _foundItems = new();
 
+    /// <summary>
+    /// The other items that wear <paramref name="item"/>'s model, every variant included: the game
+    /// loads one model per set and slot, and a conversion gives every variant of the target set
+    /// the converted look, so all of these change along with it. One entry per name, since the
+    /// item sheet lists some items more than once. Empty while the item list loads.
+    /// </summary>
+    public IReadOnlyList<GameItem> SharingModel(GameItem item)
+    {
+        if (!ItemsReady) return [];
+        var slot = IsRing(item.Slot) ? EquipSlot.RingRight : item.Slot;
+        // The target lists ask for every visible row each frame; the sets never change once the items are in.
+        var sets = _setsBySlot.GetOrAdd(slot, s => GetItemCache()
+            .Where(i => FitsSlot(i, s))
+            .GroupBy(i => i.ModelId)
+            .ToDictionary(g => g.Key, g => g.DistinctBy(i => i.Name).OrderBy(i => i.Variant).ThenBy(i => i.Name).ToArray()));
+        if (!sets.TryGetValue(item.ModelId, out var all)) return [];
+        return all.Length <= 1 ? [] : all.Where(i => i.Name != item.Name).ToArray();
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<EquipSlot, Dictionary<ushort, GameItem[]>> _setsBySlot = new();
+
     // ─────────────────────────────────────────────────────────────────────────
     // Mod scan
     // ─────────────────────────────────────────────────────────────────────────

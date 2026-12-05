@@ -364,6 +364,10 @@ internal sealed class ConversionCards(ConverterSession session)
         if (_targetFilter != session.TargetFilter) _targetFilter = session.TargetFilter;
         if (ImGui.InputTextWithHint("##TargetFilter", "Filter by name or model ID", ref _targetFilter, 128))
             session.SetTargetFilter(_targetFilter);
+        var single = session.OnlySingleItemTargets;
+        if (ImGui.Checkbox(TargetItemRows.SingleLabel, ref single))
+            session.SetOnlySingleItemTargets(single);
+        Widgets.Tooltip(TargetItemRows.SingleTooltip);
 
         if (session.Source is { } source &&
             GearSlots.CrossSlotNote(SlotInfo.ToGearSlot(source.Slot), SlotInfo.ToGearSlot(session.TargetSlot)) is { } note)
@@ -384,6 +388,7 @@ internal sealed class ConversionCards(ConverterSession session)
             ImGui.SameLine();
             Widgets.Muted(chosen.ModelIdDisplay);
             Widgets.ModdedBadge(session.Modded.Item(chosen));
+            TargetItemRows.DrawSharingNote(session, chosen);
         }
         else
         {
@@ -405,31 +410,13 @@ internal sealed class ConversionCards(ConverterSession session)
         {
             Widgets.MutedWrapped(session.TargetCandidates.Count == 0 ? "No items match."
                 : session.FiltersFreeSets ? $"No matching set has only {FreeSetSlotNames()} free."
+                : session.FiltersSingleItems ? "Every matching item shares its model with other items."
                 : "Every matching item is already modded.");
             return;
         }
 
-        var spacing = ImGui.GetStyle().ItemSpacing.Y;
-        Widgets.Clipped(items.Count, rowHeight + spacing, i =>
-        {
-            var item     = items[i];
-            var selected = ReferenceEquals(item, session.TargetItem);
-            var modded   = session.Modded.Item(item);
-            using var id = ImRaii.PushId(i);
-            var start    = ImGui.GetCursorPos();
-            if (ImGui.Selectable("##row", selected, ImGuiSelectableFlags.None, new Vector2(0, rowHeight)))
-                session.SelectTarget(item);
-            Widgets.Tooltip(modded);
-            ImGui.SetCursorPos(start);
-            Widgets.GameIcon(item.Icon, rowHeight);
-            ImGui.SameLine();
-            ImGui.SetCursorPosY(start.Y + (rowHeight - ImGui.GetTextLineHeight()) / 2);
-            if (modded != null) ImGui.TextColored(Theme.Danger, item.Name);
-            else ImGui.TextUnformatted(item.Name);
-            var idText = item.ModelIdDisplay;
-            ImGui.SameLine(ImGui.GetContentRegionMax().X - ImGui.CalcTextSize(idText).X);
-            Widgets.Muted(idText);
-        });
+        if (TargetItemRows.Draw(session, items, session.TargetItem) is { } clicked)
+            session.SelectTarget(clicked);
     }
 
     /// <summary>The slots "Free set" wants free, e.g. "body, legs".</summary>

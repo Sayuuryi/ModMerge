@@ -30,6 +30,12 @@ public sealed class RequiredModSession(Plugin plugin)
     /// <summary>After merging, enable the merged mod and disable the two old ones in Penumbra's current collection.</summary>
     public bool SwitchInCollection { get; set; } = true;
 
+    /// <summary>
+    /// After merging, also swap the items the converter has chosen for the selected mod (see
+    /// <see cref="ConverterSession.CarriableSwaps"/>) in the merged mod.
+    /// </summary>
+    public bool SwapToo { get; set; } = true;
+
     /// <summary>Installed mods that change the same items as the selected one, best match first.</summary>
     public IReadOnlyList<ModEntry> Suggested { get; private set; } = [];
 
@@ -141,6 +147,7 @@ public sealed class RequiredModSession(Plugin plugin)
         var name = topName;
         var path = MergeSession.FreeFolder(root, name, p => Directory.Exists(p) || File.Exists(p));
 
+        var swaps = SwapToo ? Main.CarriableSwaps() : [];
         var description = $"Merged '{requiredName}' into '{topName}'";
         Main.Log.BeginOperation(isConversion: true);
         Main.Log.Add($"{description} as '{name}'");
@@ -164,6 +171,7 @@ public sealed class RequiredModSession(Plugin plugin)
             if (!Main.PenumbraAvailable)
             {
                 Main.Log.Add(LogLevel.Success, $"'{name}' was written. Use 'Rediscover Mods' in Penumbra to load it.");
+                if (swaps.Count > 0) Main.RunSwapsOn(result.Output, swaps);
                 return;
             }
 
@@ -178,9 +186,10 @@ public sealed class RequiredModSession(Plugin plugin)
             }
             Main.RefreshMods();
             Main.Log.Add(loaded ? LogLevel.Success : LogLevel.Warning,
-                loaded ? $"'{name}' is now one mod in Penumbra and is open here, ready to convert."
+                loaded ? swaps.Count > 0 ? $"'{name}' is now one mod in Penumbra and is open here; the swap runs on it next."
+                                         : $"'{name}' is now one mod in Penumbra and is open here, ready to convert."
                        : $"'{name}' was created but Penumbra did not load it. Use 'Rediscover Mods' in Penumbra.");
-            Main.SelectMod(result.Output);
+            Main.RunSwapsOn(result.Output, swaps);
         }, ex => Main.Log.Add(LogLevel.Error, $"Merging failed: {ex.Message}"));
     }
 }

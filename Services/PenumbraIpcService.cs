@@ -295,16 +295,17 @@ public sealed class PenumbraIpcService : IDisposable
     }
 
     /// <summary>
-    /// The files a game object has loaded right now, as the paths Penumbra resolved them to (a
-    /// file in a mod's folder when a mod replaces it); null when there is no such object or on
-    /// failure. Index 0 is the player character. Call on the framework thread.
+    /// The files a game object has loaded right now: each path Penumbra resolved a file to (a
+    /// file in a mod's folder when a mod replaces it), with the game paths it was loaded for;
+    /// null when there is no such object or on failure. Index 0 is the player character. Call on
+    /// the framework thread.
     /// </summary>
-    public IReadOnlyCollection<string>? GetLoadedFiles(ushort gameObjectIndex)
+    public IReadOnlyDictionary<string, HashSet<string>>? GetLoadedFiles(ushort gameObjectIndex)
     {
         try
         {
             var trees = _getGameObjectResourcePaths.InvokeFunc([gameObjectIndex]);
-            return trees.Length > 0 && trees[0] is { } paths ? paths.Keys : null;
+            return trees.Length > 0 && trees[0] is { } paths ? paths : null;
         }
         catch (Exception ex)
         {

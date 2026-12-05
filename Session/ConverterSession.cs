@@ -86,6 +86,7 @@ public sealed partial class ConverterSession
         AddToModOwnOption = plugin.Configuration.AddToModOwnOption;
         HideModdedTargets = plugin.Configuration.HideModdedTargets;
         OnlyFreeSetTargets = plugin.Configuration.OnlyFreeSetTargets;
+        OnlySingleItemTargets = plugin.Configuration.OnlySingleItemTargets;
         Modded          = new ModdedTargets(plugin.PenumbraIpc,
             folder => Mods.FirstOrDefault(m => string.Equals(m.Folder, folder, StringComparison.OrdinalIgnoreCase))?.Name,
             () => PenumbraModDirectory);
@@ -166,6 +167,26 @@ public sealed partial class ConverterSession
         Config.Save();
     }
 
+    /// <summary>
+    /// Gear targets: list only items whose model no other item wears, so converting to one
+    /// changes that item alone (see <see cref="GameDataService.SharingModel"/>).
+    /// </summary>
+    public bool OnlySingleItemTargets { get; private set; }
+
+    public void SetOnlySingleItemTargets(bool only)
+    {
+        if (only == OnlySingleItemTargets) return;
+        OnlySingleItemTargets = only;
+        Config.OnlySingleItemTargets = only;
+        Config.Save();
+    }
+
+    /// <summary>Whether <see cref="OnlySingleItemTargets"/> filters the target list now: gear to another item.</summary>
+    public bool FiltersSingleItems => OnlySingleItemTargets && Source is { IsCustomization: false, Animation: null } && !IsGearRaceConversion;
+
+    /// <summary>The other items that change along with <paramref name="item"/> as a target.</summary>
+    public IReadOnlyList<GameItem> SharingModel(GameItem item) => GameData.SharingModel(item);
+
     /// <summary>Whether the target list is one <see cref="OnlyFreeSetTargets"/> applies to: gear or an accessory to another item.</summary>
     public bool CanFilterFreeSets
         => Source is { IsCustomization: false, Animation: null } && !IsGearRaceConversion && TargetSlot != EquipSlot.Facewear;
@@ -202,6 +223,7 @@ public sealed partial class ConverterSession
     private int _shownVersion;
     private bool _shownHide;
     private bool _shownFree;
+    private bool _shownSingle;
     private IReadOnlyList<GameItem> _shownCandidates = [];
 
     /// <summary>
@@ -214,10 +236,12 @@ public sealed partial class ConverterSession
         get
         {
             var free = FiltersFreeSets;
-            if (!HideModdedTargets && !free) return TargetCandidates;
+            var single = FiltersSingleItems;
+            if (!HideModdedTargets && !free && !single) return TargetCandidates;
             var version = Modded.Version;
             if (!ReferenceEquals(_shownFrom, TargetCandidates) || !ReferenceEquals(_shownChosen, TargetItem) ||
-                !ReferenceEquals(_shownSource, Source) || _shownVersion != version || _shownHide != HideModdedTargets || _shownFree != free)
+                !ReferenceEquals(_shownSource, Source) || _shownVersion != version || _shownHide != HideModdedTargets || _shownFree != free ||
+                _shownSingle != single)
             {
                 _shownFrom    = TargetCandidates;
                 _shownChosen  = TargetItem;
@@ -225,12 +249,13 @@ public sealed partial class ConverterSession
                 _shownVersion = version;
                 _shownHide    = HideModdedTargets;
                 _shownFree    = free;
+                _shownSingle  = single;
                 // A free set's target slot is free, so it hides nothing modded either.
                 var sets = free ? FreeSetIds() : null;
                 _shownCandidates = TargetCandidates
-                    .Where(i => sets != null
-                        ? ReferenceEquals(i, TargetItem) || sets.Contains(i.ModelId)
-                        : ShowsTarget(Modded.Item(i), ReferenceEquals(i, TargetItem)))
+                    .Where(i => ReferenceEquals(i, TargetItem) ||
+                                (sets != null ? sets.Contains(i.ModelId) : ShowsTarget(Modded.Item(i), false)) &&
+                                (!single || GameData.SharingModel(i).Count == 0))
                     .ToList();
             }
             return _shownCandidates;
@@ -369,7 +394,7 @@ public sealed partial class ConverterSession
     /// <summary>The output mode the plan actually runs with.</summary>
     public ConversionOutputMode EffectiveOutputMode => UsesTextureOutput
         ? TextureAsNewMod ? ConversionOutputMode.NewMod : ConversionOutputMode.AddToMod
-        : OutputMode;
+        : _outputOverride ?? OutputMode;
 
     /// <summary>
     /// Whether a new mod holds only what the plan converts, rather than a copy of the whole mod
@@ -492,6 +517,8 @@ public sealed partial class ConverterSession
             StartScan();
             return;
         }
+        TickCarriedSwaps();
+        if (Runner.IsBusy) return;
 
         // The preview follows the plan: only adding, removing or switching entries, the output
         // mode and the mod change it, so even a slow retarget is not redone on every click.
@@ -888,7 +915,8 @@ public sealed partial class ConverterSession
 
     public void SetOutputMode(ConversionOutputMode mode)
     {
-        if (mode == OutputMode) return;
+        if (mode == OutputMode && _outputOverride == null) return;
+        _outputOverride = null;
         OutputMode = mode;
         Config.OutputMode = mode;
         Config.Save();

@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using ModMerge.Core;
+using ModMerge.Models;
 using ModMerge.Session;
+using ModMerge.Windows.Components;
 using ModMerge.Windows.Ui;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -24,7 +26,7 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
     private readonly ConverterSession _session;
     private readonly Services.PenumbraIpcService _ipc;
 
-    /// <summary>Folders of the mods whose files the character is wearing right now, read each time a picker opens.</summary>
+    /// <summary>Folders of the mods whose clothes the character is wearing right now, read each time a picker opens.</summary>
     private HashSet<string> _equipped = new(StringComparer.OrdinalIgnoreCase);
 
     private string _firstFilter = string.Empty;
@@ -32,6 +34,7 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
     private string _firstPath = string.Empty;
     private string _secondPath = string.Empty;
     private string _name = string.Empty;
+    private string _swapFilter = string.Empty;
 
     public MergeWindow(Plugin plugin) : base("Merge modpacks###MMMerge", ImGuiWindowFlags.NoCollapse)
     {
@@ -60,6 +63,11 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
 
         Widgets.BeginAutoCard("##MergeInputs");
         try { DrawInputs(); }
+        finally { Widgets.EndAutoCard(); }
+
+        ImGui.Spacing();
+        Widgets.BeginAutoCard("##MergeSwap");
+        try { DrawSwap(); }
         finally { Widgets.EndAutoCard(); }
 
         ImGui.Spacing();
@@ -145,7 +153,7 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
         ImGui.SetNextItemWidth(-1);
         ImGui.InputTextWithHint($"{id}Filter", "Filter", ref filter, 128);
 
-        // Mods the character is wearing come first, in green, so the one being worn is found at once.
+        // Mods of the clothes the character is wearing come first, in green, so the one being worn is found at once.
         var text = filter;
         var mods = _session.Mods
             .Where(m => text.Length == 0 || m.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
@@ -166,22 +174,121 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
     /// <summary>
     /// The mods the character is wearing: those a file it has loaded comes from. Where several
     /// mods change the same file only the one Penumbra picked (the highest priority) supplies it,
-    /// so mods that are on but lose every file to another mod are left out.
+    /// so mods that are on but lose every file to another mod are left out. Only clothing counts:
+    /// files loaded for chara/equipment (head, body, hands, legs, feet), not accessories, hair,
+    /// faces, skin or anything else the character has on.
     /// </summary>
     private HashSet<string> ReadEquipped()
     {
         var equipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (!_ipc.IsAvailable || _session.PenumbraModDirectory is not { } root) return equipped;
         if (_ipc.GetLoadedFiles(0) is not { } files) return equipped;
-        foreach (var file in files)
+        foreach (var (file, gamePaths) in files)
         {
             // A file swap redirects to another game file, which belongs to no mod.
-            if (!Path.IsPathRooted(file)) continue;
+            if (!Path.IsPathRooted(file) || !gamePaths.Any(IsClothing)) continue;
             var relative = Path.GetRelativePath(root, file);
             if (Path.IsPathRooted(relative) || relative.StartsWith("..", StringComparison.Ordinal)) continue;
             equipped.Add(relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0]);
         }
         return equipped;
+    }
+
+    /// <summary>Whether a game path is a file of the clothing slots, not of an accessory, the body or the hair.</summary>
+    private static bool IsClothing(string gamePath)
+        => gamePath.Replace('\\', '/').TrimStart('/').StartsWith("chara/equipment/", StringComparison.OrdinalIgnoreCase);
+
+    // ── Swap ─────────────────────────────────────────────────────────────────
+
+    /// <summary>"Also swap the outfit": one item of the merged mod, moved to another item right after merging.</summary>
+    private void DrawSwap()
+    {
+        _merge.TickSwapSources();
+        var swapToo = _merge.SwapToo;
+        if (ImGui.Checkbox("Also swap the outfit##MergeSwapToo", ref swapToo))
+            _merge.SetSwapToo(swapToo);
+        Widgets.Tooltip("Right after merging, move one item of the merged mod to another item, like the converter " +
+                        "does, so merging and swapping is one step. The merged mod is converted in place; the two " +
+                        "modpacks stay unchanged. If the preview finds a problem, the swap waits in the converter's plan.");
+        if (!_merge.SwapToo) return;
+
+        ImGui.Spacing();
+        ImGui.TextUnformatted("Swap");
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(-1);
+        DrawSwapSource();
+
+        ImGui.TextUnformatted("To");
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(120f * Theme.Scale);
+        using (var combo = ImRaii.Combo("##MergeSwapSlot", SlotInfo.DisplayLabelMap[_merge.SwapSlot]))
+        {
+            if (combo.Success)
+                foreach (var slot in ConverterSession.OutputSlots)
+                    if (ImGui.Selectable(SlotInfo.DisplayLabelMap[slot], slot == _merge.SwapSlot))
+                        _merge.SetSwapSlot(slot);
+        }
+        Widgets.Tooltip("Destination slot. Any wearable slot is allowed.");
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(-1);
+        if (_swapFilter != _merge.SwapFilter) _swapFilter = _merge.SwapFilter;
+        if (ImGui.InputTextWithHint("##MergeSwapFilter", "Filter by name or model ID", ref _swapFilter, 128))
+            _merge.SetSwapFilter(_swapFilter);
+        var single = _session.OnlySingleItemTargets;
+        if (ImGui.Checkbox($"{TargetItemRows.SingleLabel}##MergeSingle", ref single))
+            _session.SetOnlySingleItemTargets(single);
+        Widgets.Tooltip(TargetItemRows.SingleTooltip);
+
+        if (_merge.SwapTarget is { } chosen)
+        {
+            Widgets.GameIcon(chosen.Icon, ImGui.GetTextLineHeight() * 1.5f);
+            ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(Theme.Success, chosen.Name);
+            ImGui.SameLine();
+            Widgets.Muted(chosen.ModelIdDisplay);
+            Widgets.ModdedBadge(_session.Modded.Item(chosen));
+            TargetItemRows.DrawSharingNote(_session, chosen);
+        }
+
+        if (!_session.GameData.ItemsReady)
+        {
+            _session.GameData.WarmUp();
+            Widgets.Spinner(Theme.Accent);
+            ImGui.SameLine();
+            Widgets.Muted("Loading the item list");
+            return;
+        }
+
+        var items = _merge.SwapCandidates;
+        using var list = ImRaii.Child("##MergeSwapList", new Vector2(-1, 220f * Theme.Scale), true);
+        if (!list.Success) return;
+        if (items.Count == 0)
+        {
+            Widgets.MutedWrapped(_session.OnlySingleItemTargets ? "No matching item has a model of its own." : "No items match.");
+            return;
+        }
+        if (TargetItemRows.Draw(_session, items, _merge.SwapTarget) is { } clicked)
+            _merge.SetSwapTarget(clicked);
+    }
+
+    private void DrawSwapSource()
+    {
+        var current = _merge.SwapSource;
+        var preview = current != null ? $"{current.ItemName} ({current.ModelIdDisplay})"
+            : _merge.IsScanningSources ? "Reading the modpacks..."
+            : _merge.SwapSources.Count == 0 ? "Choose the modpacks first" : "Choose the item to swap";
+        using var combo = ImRaii.Combo("##MergeSwapSource", preview, ImGuiComboFlags.HeightLarge);
+        if (!combo.Success) return;
+        if (_merge.SwapSources.Count == 0)
+            Widgets.Muted(_merge.IsScanningSources ? "Reading the modpacks..." : "Neither modpack changes gear or facewear.");
+        foreach (var source in _merge.SwapSources)
+        {
+            if (ImGui.Selectable($"{source.ItemName}##{source.Slot}{source.ModelIdDisplay}", ReferenceEquals(source, current)))
+                _merge.SetSwapSource(source);
+            ImGui.SameLine();
+            Widgets.Muted($"{SlotInfo.DisplayLabelMap[source.Slot]} {(source.IsAccessory ? 'a' : 'e')}{source.ModelIdDisplay}");
+        }
     }
 
     // ── Output ───────────────────────────────────────────────────────────────

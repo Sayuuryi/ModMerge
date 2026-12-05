@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using ModMerge.Core;
 using ModMerge.Models;
 using ModMerge.Services;
@@ -176,6 +178,114 @@ public sealed class MergeSession(Plugin plugin)
         return path;
     }
 
+    // ── Swap ─────────────────────────────────────────────────────────────────
+
+    /// <summary>After merging, also move one item of the merged mod to another item.</summary>
+    public bool SwapToo { get; private set; }
+
+    /// <summary>The gear and facewear the two modpacks change, the merged mod's items to swap from.</summary>
+    public IReadOnlyList<DetectedItem> SwapSources { get; private set; } = [];
+
+    public bool IsScanningSources { get; private set; }
+
+    public DetectedItem? SwapSource { get; private set; }
+    public EquipSlot SwapSlot { get; private set; } = EquipSlot.Body;
+    public GameItem? SwapTarget { get; private set; }
+    public string SwapFilter { get; private set; } = string.Empty;
+
+    private (string First, string Second) _scannedFor = (string.Empty, string.Empty);
+
+    public void SetSwapToo(bool on) => SwapToo = on;
+
+    public void SetSwapSource(DetectedItem source)
+    {
+        if (ReferenceEquals(source, SwapSource)) return;
+        SwapSource = source;
+        if (SwapSlot != source.Slot) SetSwapSlot(source.Slot);
+    }
+
+    public void SetSwapSlot(EquipSlot slot)
+    {
+        if (slot == SwapSlot) return;
+        SwapSlot = slot;
+        SwapTarget = null;
+    }
+
+    public void SetSwapTarget(GameItem target) => SwapTarget = target;
+
+    public void SetSwapFilter(string filter) => SwapFilter = filter;
+
+    /// <summary>The items the swap may go to: the slot's, filtered by name or model ID, and by "Single item only".</summary>
+    public IReadOnlyList<GameItem> SwapCandidates
+    {
+        get
+        {
+            if (!Main.GameData.ItemsReady) return [];
+            var q = SwapFilter.Trim();
+            var single = Main.OnlySingleItemTargets;
+            var key = (SwapSlot, q, single);
+            if (_candidatesFor == key && _candidates != null) return _candidates;
+            bool Matches(GameItem i) => q.Length == 0 || i.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                                        i.ModelIdDisplay.Contains(q, StringComparison.OrdinalIgnoreCase);
+            _candidatesFor = key;
+            return _candidates = Main.GameData.GetAllItemsForSlot(SwapSlot)
+                .Where(i => Matches(i) && (!single || Main.SharingModel(i).Count == 0))
+                .OrderByDescending(i => q.Length > 0 && i.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+    }
+
+    private (EquipSlot, string, bool)? _candidatesFor;
+    private IReadOnlyList<GameItem>? _candidates;
+
+    /// <summary>Called every frame the window is drawn: reads what the two modpacks change once per pair.</summary>
+    public void TickSwapSources()
+    {
+        var pair = (FirstDirectory, SecondDirectory);
+        if (IsScanningSources || _scannedFor == pair) return;
+        _scannedFor = pair;
+        SwapSources = [];
+        SwapSource = null;
+        if (FirstDirectory.Length == 0 && SecondDirectory.Length == 0) return;
+
+        IsScanningSources = true;
+        var data = Main.GameData;
+        Task.Run(() =>
+        {
+            // The merged mod has every item of both; one root per slot, model and variant.
+            var items = new List<DetectedItem>();
+            foreach (var directory in new[] { pair.FirstDirectory, pair.SecondDirectory })
+            {
+                if (directory.Length == 0 || !PenumbraMod.IsModDirectory(directory, out _)) continue;
+                foreach (var item in data.ScanModForItems(directory))
+                    if (item.Kind is AssetKind.Gear or AssetKind.Facewear &&
+                        !items.Any(i => i.Slot == item.Slot && i.ModelIdPadded == item.ModelIdPadded && i.Variant == item.Variant))
+                        items.Add(item);
+            }
+            return items;
+        }).ContinueWith(t => Runner.Post(() =>
+        {
+            IsScanningSources = false;
+            if (_scannedFor != pair) return;
+            SwapSources = t.IsFaulted ? [] : t.Result;
+            if (SwapSources.Count == 1) SetSwapSource(SwapSources[0]);
+        }));
+    }
+
+    /// <summary>Why the swap cannot go with the merge, or null; also null when no swap is wanted.</summary>
+    private string? SwapBlockReason
+    {
+        get
+        {
+            if (!SwapToo) return null;
+            if (SwapSource == null) return "Choose the item to swap, or untick \"Also swap the outfit\".";
+            if (SwapTarget == null) return "Choose the item to swap it to.";
+            if (SwapSource.Slot == SwapSlot && SwapSource.ModelIdPadded == SwapTarget.ModelIdPadded && SwapSource.Variant == SwapTarget.Variant)
+                return "The item to swap to is the same as the one being swapped.";
+            return null;
+        }
+    }
+
     // ── Readiness ────────────────────────────────────────────────────────────
 
     public string? PlanBlockReason
@@ -201,7 +311,7 @@ public sealed class MergeSession(Plugin plugin)
             if (string.IsNullOrWhiteSpace(Name)) return "Enter a name for the merged mod.";
             if (OutputPath is not { } path) return "Cannot determine where to create the merged mod.";
             if (IsJustCreated(path)) return "Merged. Change the name or the modpacks to merge again.";
-            return null;
+            return SwapBlockReason;
         }
     }
 
@@ -263,6 +373,9 @@ public sealed class MergeSession(Plugin plugin)
         var name = Name.Trim();
         var description = $"Merged '{FirstName}' and '{SecondName}'";
         var baseDir = Winner == 0 ? SecondDirectory : FirstDirectory;
+        var swap = SwapToo && SwapSource is { } source && SwapTarget is { } target
+            ? new SwapChoice(source, SwapSlot, target)
+            : null;
         plan.Result.Meta["Name"] = name;
         Result = null;
         Main.Log.BeginOperation(isConversion: true);
@@ -282,11 +395,13 @@ public sealed class MergeSession(Plugin plugin)
             var record = plugin.History.Record(task, description, plan.BaseName);
             Changed(); // The folder exists now; creating again needs a new name.
             _createdPath = output;
-
+            var swapNote = swap == null ? string.Empty
+                : $" {swap.From.ItemName} is being swapped to {swap.To.Name} in it; the main window shows how that went.";
             if (!Main.PenumbraAvailable)
             {
                 Result = new ResultBanner(BannerKind.Info, "Merged mod created",
-                    $"'{name}' was written. Use 'Rediscover Mods' in Penumbra to load it.", output, record.Id);
+                    $"'{name}' was written. Use 'Rediscover Mods' in Penumbra to load it." + swapNote, output, record.Id);
+                RunSwap(swap, output);
                 return;
             }
 
@@ -298,14 +413,25 @@ public sealed class MergeSession(Plugin plugin)
             Result = loaded
                 ? new ResultBanner(BannerKind.Success, "Merged mod created",
                     $"'{name}' is now available in Penumbra. The two original modpacks are unchanged; " +
-                    "disable them so they do not override the merged mod.", output, record.Id)
+                    "disable them so they do not override the merged mod." + swapNote, output, record.Id)
                 : new ResultBanner(BannerKind.Warning, "Created, but not loaded by Penumbra",
-                    $"'{name}' was written but Penumbra did not pick it up. Use 'Rediscover Mods' in Penumbra.",
+                    $"'{name}' was written but Penumbra did not pick it up. Use 'Rediscover Mods' in Penumbra." + swapNote,
                     output, record.Id);
+            RunSwap(swap, output);
         }, ex =>
         {
             Main.Log.Add(LogLevel.Error, $"Merging failed: {ex.Message}");
             Result = new ResultBanner(BannerKind.Error, "Merging failed", ex.Message);
         });
+    }
+
+    private sealed record SwapChoice(DetectedItem From, EquipSlot Slot, GameItem To);
+
+    /// <summary>Opens the merged mod in the converter, which swaps the chosen item there, in place.</summary>
+    private void RunSwap(SwapChoice? swap, string output)
+    {
+        if (swap == null) return;
+        Main.RunSwapsOn(output, [ConverterSession.GearSwap(swap.From, swap.Slot, swap.To, output)]);
+        plugin.OpenMainUi();
     }
 }

@@ -11,6 +11,8 @@ Select the mod in the plugin and the **Needs another mod** line shows up under i
 2. Click **Merge into one mod**. A new mod is created with both: this mod wins where both change the same file, the original fills in the rest (textures, materials, its options).
 3. With **Switch in collection** on, the merged mod is enabled and the two old ones are disabled in your current Penumbra collection.
 4. The merged mod opens right away, so you can move the outfit to another item.
+5. To do it in one step, pick the item to swap to in **From**/**To** (or add swaps to the plan) before merging and keep **Also swap** ticked:
+   right after merging, the merged mod is converted in place. If the preview finds a problem, the swap waits in the plan instead.
 
 The two old mods are not changed.
 
@@ -30,7 +32,9 @@ The **Bundle mods** button opens a window to pack any number of mods into a sing
 
 - Convert gear, facewear, hair, face, tail, Viera ears and skin to other items, slots and races.
 - Swap and retarget idle and emote animations.
-- Merge any two modpacks into one (Merge modpacks button).
+- Merge any two modpacks into one (Merge modpacks button), and with **Also swap the outfit** move one of its items to another item in the same step.
+- Target lists show a **+N** badge on items whose model other items wear too: the game loads one model for the whole set, so converting to that item changes those as well.
+  **Single item only** lists just the items that change alone.
 - Preview every change and revert conversions from the History tab.
 
 ## Install

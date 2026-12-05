@@ -200,6 +200,7 @@ public sealed class Plugin : IDalamudPlugin
     public void ToggleMainUi()   => MainWindow.Toggle();
     public void ToggleConfigUi() => ConfigWindow.Toggle();
     public void ToggleMergeUi()  => MergeWindow.Toggle();
+    public void OpenMainUi()     => MainWindow.IsOpen = true;
     public void ToggleBundleUi() => BundleWindow.Toggle();
 
     private void OnFrameworkUpdate(IFramework framework)
