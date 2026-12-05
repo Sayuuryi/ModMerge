@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -21,6 +22,10 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
 {
     private readonly MergeSession _merge;
     private readonly ConverterSession _session;
+    private readonly Services.PenumbraIpcService _ipc;
+
+    /// <summary>Folders of the mods the character's collection has on, read each time a picker opens.</summary>
+    private HashSet<string> _equipped = new(StringComparer.OrdinalIgnoreCase);
 
     private string _firstFilter = string.Empty;
     private string _secondFilter = string.Empty;
@@ -32,6 +37,7 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
     {
         _merge = plugin.Merge;
         _session = plugin.Session;
+        _ipc = plugin.PenumbraIpc;
         Size = new Vector2(620, 640);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints
@@ -129,23 +135,46 @@ public sealed class MergeWindow : LinkUi.ToolWindow, IDisposable
             ImGuiComboFlags.HeightLarge);
         if (!combo.Success) return;
 
-        if (ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+        if (ImGui.IsWindowAppearing())
+        {
+            ImGui.SetKeyboardFocusHere();
+            // Penumbra sends no event when a mod's name changes, so the list is read again on every open.
+            _session.RefreshMods();
+            _equipped = ReadEquipped();
+        }
         ImGui.SetNextItemWidth(-1);
         ImGui.InputTextWithHint($"{id}Filter", "Filter", ref filter, 128);
 
+        // Mods the character has on come first, in green, so the one being worn is found at once.
         var text = filter;
         var mods = _session.Mods
             .Where(m => text.Length == 0 || m.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(m => _equipped.Contains(m.Folder))
             .ToList();
         if (mods.Count == 0) Widgets.Muted("No modpack matches.");
         Widgets.Clipped(mods.Count, ImGui.GetTextLineHeightWithSpacing(), i =>
         {
             var mod = mods[i];
             var taken = ConverterSession.SamePath(mod.Directory, other);
+            using var color = ImRaii.PushColor(ImGuiCol.Text, Theme.Success, !taken && _equipped.Contains(mod.Folder));
             if (ImGui.Selectable($"{mod.Name}##{mod.Directory}", ConverterSession.SamePath(mod.Directory, current),
                     taken ? ImGuiSelectableFlags.Disabled : ImGuiSelectableFlags.None))
                 set(mod.Directory);
         });
+    }
+
+    /// <summary>The mods switched on in the collection the character uses (Penumbra's current one without a character).</summary>
+    private HashSet<string> ReadEquipped()
+    {
+        var equipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!_ipc.IsAvailable) return equipped;
+        // Penumbra's empty collection ("None") has nothing on.
+        if ((_ipc.GetCollectionForObject(0) ?? _ipc.GetCurrentCollection()) is not { } collection || collection.Id == Guid.Empty)
+            return equipped;
+        foreach (var mod in _session.Mods)
+            if (_ipc.GetModSettings(collection.Id, mod.Folder) is { Enabled: true })
+                equipped.Add(mod.Folder);
+        return equipped;
     }
 
     // ── Output ───────────────────────────────────────────────────────────────

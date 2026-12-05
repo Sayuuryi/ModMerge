@@ -73,6 +73,9 @@ public sealed partial class ConverterSession
     private bool _initialized;
     private DateTime _lastPenumbraPoll = DateTime.MinValue;
 
+    /// <summary>Set when Penumbra adds, deletes or renames a mod; the list is read again on the next tick.</summary>
+    private volatile bool _modListStale;
+
     public ConverterSession(Plugin plugin)
     {
         _plugin         = plugin;
@@ -86,6 +89,7 @@ public sealed partial class ConverterSession
         Modded          = new ModdedTargets(plugin.PenumbraIpc,
             folder => Mods.FirstOrDefault(m => string.Equals(m.Folder, folder, StringComparison.OrdinalIgnoreCase))?.Name,
             () => PenumbraModDirectory);
+        plugin.PenumbraIpc.ModListChanged += () => _modListStale = true;
     }
 
     public BackgroundRunner Runner { get; } = new();
@@ -470,6 +474,13 @@ public sealed partial class ConverterSession
         {
             _lastPenumbraPoll = DateTime.UtcNow;
             if (_plugin.PenumbraIpc.IsAvailable != PenumbraAvailable) RefreshPenumbraState();
+        }
+
+        // Mods imported or deleted in Penumbra after the list was read show up without a reload.
+        if (_modListStale && PenumbraAvailable)
+        {
+            _modListStale = false;
+            RefreshMods();
         }
 
         if (_candidatesWaitForItems && GameData.ItemsReady) ReloadCandidates();
